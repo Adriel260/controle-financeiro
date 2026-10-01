@@ -1,16 +1,26 @@
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.connection import get_session
+from app.database.connection import Base, engine, get_session
+from app.models.gasto import Gasto
 from app.schemas.gasto import GastoCreate
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    yield
 
 
 app = FastAPI(
     title="Controle Financeiro",
     description="API para controle financeiro pessoal e empresarial",
-    version="0.1.0"
-
+    version="0.1.0",
+    lifespan=lifespan,
 )
 
 @app.get ("/")
