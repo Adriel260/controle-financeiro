@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class GastoCreate(BaseModel):
@@ -34,3 +34,9 @@ class GastoCreate(BaseModel):
         default=None,
         max_length=500
     )
+
+
+class GastoResponse(GastoCreate):
+    id: int
+
+    model_config = ConfigDict(from_attributes=True)

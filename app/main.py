@@ -6,7 +6,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.connection import Base, engine, get_session
 from app.models.gasto import Gasto
-from app.schemas.gasto import GastoCreate
+from app.schemas.gasto import GastoCreate, GastoResponse
+
+from app.repositories.gasto import (
+    criar_gasto as salvar_gasto,
+    listar_gastos as buscar_gastos,
+)
 
 
 @asynccontextmanager
@@ -30,11 +35,23 @@ def pagina_inicial():
    }
 
 @app.post("/gastos", status_code=201)
-def criar_gasto(gasto: GastoCreate):
-    return{
-        "mensagem": "Gasto recebido com sucesso",
-        "gasto": gasto
+async def criar_gasto(
+    gasto: GastoCreate,
+    session: AsyncSession = Depends(get_session),
+):
+    gasto_salvo = await salvar_gasto(session, gasto)
+    await session.commit()
+
+    return {
+        "mensagem": "Gasto salvo com sucesso",
+        "id": gasto_salvo.id,
     }
+
+@app.get("/gastos", response_model=list[GastoResponse])
+async def listar_gastos(
+    session: AsyncSession = Depends(get_session),
+):
+    return await buscar_gastos(session)
 
 @app.get("/health/database")
 async def verificar_banco(
