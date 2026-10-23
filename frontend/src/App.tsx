@@ -7,10 +7,26 @@ type Gasto = {
   origem: 'casa' | 'oficina'
 }
 
+type NovoGasto = {
+  descricao: string
+  valor: string
+  data: string
+  categoria: string
+  origem: 'casa' | 'oficina'
+}
+
 function App() {
   const [gastos, setGastos] = useState<Gasto[]>([])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
+
+  const [novoGasto, setNovoGasto] = useState<NovoGasto>({
+    descricao: '',
+    valor: '',
+    data: '',
+    categoria: '',
+    origem: 'oficina',
+  })
 
   useEffect(() => {
     const controller = new AbortController()
@@ -43,7 +59,7 @@ function App() {
   }, [])
 
   const totalGastos = gastos.reduce(
-    (soma, gasto) => soma + Number(gasto.valor), 
+    (soma, gasto) => soma + Number(gasto.valor),
     0
   )
 
@@ -53,18 +69,36 @@ function App() {
       <p>Acompanhe os gastos da casa e da oficina.</p>
 
       <section>
+  <h2>Registrar gasto</h2>
+
+  <label htmlFor="descricao">Descrição</label>
+  <input
+    id="descricao"
+    type="text"
+    minLength={3}
+    maxLength={200}
+    value={novoGasto.descricao}
+    onChange={(evento) =>
+      setNovoGasto({
+        ...novoGasto,
+        descricao: evento.target.value,
+      })
+    }
+  />
+</section>
+
+      <section>
         <h2>Gastos recentes</h2>
 
-      {!carregando && !erro &&(
-         <p>
-      Total de gastos:{" "}
-      {totalGastos.toLocaleString("pt-BR", {
-        style: "currency",
-        currency: "BRL",
-      })}
-
-    </p>
-      )}
+        {!carregando && !erro && (
+          <p>
+            Total de gastos:{' '}
+            {totalGastos.toLocaleString('pt-BR', {
+              style: 'currency',
+              currency: 'BRL',
+            })}
+          </p>
+        )}
 
         {carregando && <p>Carregando gastos...</p>}
         {erro && <p>{erro}</p>}
