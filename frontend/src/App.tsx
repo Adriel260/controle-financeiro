@@ -85,6 +85,21 @@ function App() {
       })
     }
   />
+
+  <label htmlFor="valor">Valor</label>
+  <input
+    id="valor"
+    type="number"
+    min="0.01"
+    step="0.01"
+    value={novoGasto.valor}
+    onChange={(evento) =>
+      setNovoGasto({
+        ...novoGasto,
+        valor: evento.target.value,
+      })
+    }
+  />
 </section>
 
       <section>
