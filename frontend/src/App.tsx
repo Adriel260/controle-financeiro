@@ -94,7 +94,11 @@ function App() {
   const [enviando, setEnviando] = useState(false)
   const [erroCadastro, setErroCadastro] = useState('')
   const [gastoSalvo, setGastoSalvo] = useState<Gasto | null>(null)
+  const [gastoEmEdicaoId, setGastoEmEdicaoId] = useState<number | null>(null)
+  const [gastoAtualizado, setGastoAtualizado] = useState(false)
+  
   const envioEmAndamento = useRef(false)
+  const formularioRef = useRef<HTMLElement | null>(null)
 
   const [mesSelecionado, setMesSelecionado] = useState(hoje.getMonth() + 1)
   const [anoSelecionado, setAnoSelecionado] = useState(hoje.getFullYear())
@@ -236,8 +240,8 @@ function App() {
   const mensagemGastoSalvo = gastoSalvo
     ? gastoSalvo.data.slice(0, 7) === chaveMesSelecionado &&
       (filtroOrigem === 'todos' || gastoSalvo.origem === filtroOrigem)
-      ? 'Gasto salvo e incluído na seleção atual.'
-      : 'Gasto salvo, mas não aparece na seleção atual.'
+      ? `Gasto ${gastoAtualizado ? 'atualizado' : 'salvo'} e incluído na seleção atual.`
+      : `Gasto ${gastoAtualizado ? 'atualizado' : 'salvo'}, mas não aparece na seleção atual.`
     : ''
 
   const gradientePizza = useMemo(() => {
@@ -254,6 +258,41 @@ function App() {
     return `conic-gradient(${fatias.join(', ')})`
   }, [categorias, totalMes])
 
+  function limparFormulario() {
+    setNovoGasto({
+      descricao: '',
+      valor: '',
+      data: '',
+      categoria: '',
+      origem: 'oficina',
+    })
+    setGastoEmEdicaoId(null)
+  }
+
+  function iniciarEdicao(gasto: Gasto) {
+    setGastoEmEdicaoId(gasto.id)
+    setNovoGasto({
+      descricao: gasto.descricao,
+      valor: String(gasto.valor),
+      data: gasto.data,
+      categoria: gasto.categoria,
+      origem: gasto.origem,
+    })
+    setErroCadastro('')
+    setGastoSalvo(null)
+    setGastoAtualizado(false)
+    formularioRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  function cancelarEdicao() {
+    if (envioEmAndamento.current) return
+
+    limparFormulario()
+    setErroCadastro('')
+    setGastoSalvo(null)
+    setGastoAtualizado(false)
+  }
+
   async function registrarGasto(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
 
@@ -263,6 +302,8 @@ function App() {
     setEnviando(true)
     setErroCadastro('')
     setGastoSalvo(null)
+    const idEmEdicao = gastoEmEdicaoId
+    const estaEditando = idEmEdicao !== null
 
     const dadosParaEnvio = {
       descricao: novoGasto.descricao.trim(),
@@ -273,43 +314,64 @@ function App() {
     }
 
     try {
-      const resposta = await fetch('/api/gastos', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(dadosParaEnvio),
-      })
+      const resposta = await fetch(
+        estaEditando ? `/api/gastos/${idEmEdicao}` : '/api/gastos',
+        {
+          method: estaEditando ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(dadosParaEnvio),
+        }
+      )
 
       if (!resposta.ok) {
+        if (estaEditando && resposta.status === 404) {
+          throw new Error('Este gasto não foi encontrado. Atualize a lista e tente novamente.')
+        }
         if (resposta.status === 422) {
           throw new Error('Confira os campos: a API recusou os dados enviados.')
         }
-        throw new Error('Não foi possível salvar o gasto. Tente novamente.')
-      }
-
-      const resultado: { id: number } = await resposta.json()
-      const gastoCriado: Gasto = {
-        id: resultado.id,
-        ...dadosParaEnvio,
-      }
-
-      setGastos((atuais) =>
-        [...atuais, gastoCriado].sort(
-          (a, b) => b.data.localeCompare(a.data) || b.id - a.id
+        throw new Error(
+          estaEditando
+            ? 'Não foi possível atualizar o gasto. Tente novamente.'
+            : 'Não foi possível salvar o gasto. Tente novamente.'
         )
-      )
-      setNovoGasto({
-        descricao: '',
-        valor: '',
-        data: '',
-        categoria: '',
-        origem: 'oficina',
-      })
-      setGastoSalvo(gastoCriado)
+      }
+
+      if (estaEditando) {
+        const gastoAtualizadoDaApi: Gasto = await resposta.json()
+        setGastos((atuais) =>
+          atuais
+            .map((gasto) =>
+              gasto.id === gastoAtualizadoDaApi.id ? gastoAtualizadoDaApi : gasto
+            )
+            .sort((a, b) => b.data.localeCompare(a.data) || b.id - a.id)
+        )
+        limparFormulario()
+        setGastoSalvo(gastoAtualizadoDaApi)
+        setGastoAtualizado(true)
+      } else {
+        const resultado: { id: number } = await resposta.json()
+        const gastoCriado: Gasto = {
+          id: resultado.id,
+          ...dadosParaEnvio,
+        }
+
+        setGastos((atuais) =>
+          [...atuais, gastoCriado].sort(
+            (a, b) => b.data.localeCompare(a.data) || b.id - a.id
+          )
+        )
+        limparFormulario()
+        setGastoSalvo(gastoCriado)
+        setGastoAtualizado(false)
+      }
     } catch (erroEnvio) {
       setErroCadastro(
         erroEnvio instanceof Error
           ? erroEnvio.message
-          : 'Não foi possível salvar o gasto. Tente novamente.'
+          : estaEditando
+            ? 'Não foi possível atualizar o gasto. Tente novamente.'
+            : 'Não foi possível salvar o gasto. Tente novamente.'
       )
     } finally {
       envioEmAndamento.current = false
@@ -382,11 +444,19 @@ function App() {
         </div>
       </section>
 
-      <section className="panel form-panel" aria-labelledby="form-title">
+      <section
+        ref={formularioRef}
+        className="panel form-panel"
+        aria-labelledby="form-title"
+      >
         <div className="section-heading">
           <div>
-            <p className="eyebrow">NOVO LANÇAMENTO</p>
-            <h2 id="form-title">Registrar gasto</h2>
+            <p className="eyebrow">
+              {gastoEmEdicaoId === null ? 'NOVO LANÇAMENTO' : 'EDITANDO LANÇAMENTO'}
+            </p>
+            <h2 id="form-title">
+              {gastoEmEdicaoId === null ? 'Registrar gasto' : 'Editar gasto'}
+            </h2>
           </div>
         </div>
         <form onSubmit={(evento) => void registrarGasto(evento)}>
@@ -469,10 +539,26 @@ function App() {
               </label>
             </div>
             <button className="save-button" type="submit" disabled={enviando || carregando}>
-              {enviando ? 'Salvando...' : 'Salvar gasto'}
+              {gastoEmEdicaoId === null
+                ? enviando ? 'Salvando...' : 'Salvar gasto'
+                : enviando ? 'Salvando alterações...' : 'Salvar alterações'}
             </button>
+            {gastoEmEdicaoId !== null && (
+              <button
+                className="cancel-edit-button"
+                type="button"
+                disabled={enviando}
+                onClick={cancelarEdicao}
+              >
+                Cancelar edição
+              </button>
+            )}
           </fieldset>
-          {enviando && <p className="form-status" role="status">Salvando gasto...</p>}
+          {enviando && (
+            <p className="form-status" role="status">
+              {gastoEmEdicaoId === null ? 'Salvando gasto...' : 'Salvando alterações...'}
+            </p>
+          )}
           {mensagemGastoSalvo && <p className="form-status success" role="status">{mensagemGastoSalvo}</p>}
           {erroCadastro && <p className="form-status error" role="alert">{erroCadastro}</p>}
         </form>
@@ -614,6 +700,7 @@ function App() {
                   <span>Data</span>
                   <span>Categoria</span>
                   <span>Origem</span>
+                  <span>Ações</span>
                 </div>
                 <ul className="expense-list">
                   {gastosFiltrados.map((gasto) => (
@@ -633,6 +720,17 @@ function App() {
                       <span className={`origin-badge origin-${gasto.origem}`} data-label="Origem">
                         {gasto.origem === 'casa' ? 'Casa' : 'Oficina'}
                       </span>
+                      <div className="expense-actions">
+                        <button
+                          className="expense-edit-button"
+                          type="button"
+                          disabled={enviando}
+                          aria-label={`Editar gasto: ${gasto.descricao}`}
+                          onClick={() => iniciarEdicao(gasto)}
+                        >
+                          Editar
+                        </button>
+                      </div>
                     </li>
                   ))}
                 </ul>

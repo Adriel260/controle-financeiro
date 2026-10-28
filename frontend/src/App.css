@@ -500,7 +500,7 @@
 .expense-list-head,
 .expense-row {
   display: grid;
-  grid-template-columns: minmax(150px, 1.55fr) minmax(100px, 0.95fr) minmax(100px, 0.8fr) minmax(100px, 1fr) minmax(85px, 0.72fr);
+  grid-template-columns: minmax(150px, 1.55fr) minmax(100px, 0.95fr) minmax(100px, 0.8fr) minmax(100px, 1fr) minmax(85px, 0.72fr) auto;
   align-items: center;
   gap: 14px;
 }
@@ -562,6 +562,38 @@
 .origin-casa {
   background: #edf3fb;
   color: #4b75a8;
+}
+
+.expense-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.expense-edit-button,
+.cancel-edit-button {
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid #cbded3;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--green-dark);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.expense-edit-button:hover:not(:disabled),
+.cancel-edit-button:hover:not(:disabled) {
+  background: #f0f7f3;
+}
+
+.expense-edit-button:disabled,
+.cancel-edit-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.cancel-edit-button {
+  margin: 12px 0 0 10px;
 }
 
 .empty-list {
@@ -703,6 +735,11 @@
     width: 100%;
   }
 
+  .cancel-edit-button {
+    width: 100%;
+    margin: 10px 0 0;
+  }
+
   .expense-list-head {
     display: none;
   }
@@ -726,6 +763,11 @@
   .expense-category,
   .origin-badge {
     grid-column: 1 / -1;
+  }
+
+  .expense-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
   }
 
   .expense-date,
